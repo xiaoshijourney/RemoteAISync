@@ -1,0 +1,72 @@
+# Flutter and Dart generated state
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub/
+.pub-cache/
+/build/
+/coverage/
+/android/.kotlin/
+/android/app/debug/
+/android/app/profile/
+/android/app/release/
+app.*.symbols
+app.*.map.json
+
+# Node and frontend generated state
+node_modules/
+.vite/
+
+# Release artifacts are uploaded to GitHub Releases, not committed to Git
+/dist/
+*.apk
+*.aab
+*.exe
+*.msix
+*.dmg
+*.tar.gz
+*.zip
+
+# The static homepage source lives in .web/site; dist is its deployable copy.
+/.web/dist/
+/.web/node_modules/
+
+# Runtime state, caches, deployment scratch files and logs
+/.remoteaisync/
+/.tmp/
+/.deploy/
+__pycache__/
+*.pyc
+*.log
+
+# Keep local video projects, original screenshots and backups out of Git.
+# Public screenshots belong in docs/assets and homepage media in .web/site/assets.
+/.backups/
+/*.bundle
+/.video/
+/mdasset/
+/android-debug.png
+
+# Secrets and machine configuration
+/key.md
+/.web/.env*
+*.env
+*.env.*
+!*.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+key.properties
+
+# Editor, local agent configuration and OS files
+/.agents/
+/.claude/
+/.codex/
+/.taste-skill/
+.idea/
+*.iml
+*.swp
+.DS_Store
+Thumbs.db

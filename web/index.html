@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="在手机上查看并接续电脑本地 AI Agent 会话。">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="RAS">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png?v=1.0.10-25">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png?v=1.0.10-25"/>
+
+  <meta name="theme-color" content="#09090B">
+  <title>RemoteAISync</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      background: #09090b;
+    }
+
+    #ras-loader {
+      position: fixed;
+      z-index: 9999;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      gap: 18px;
+      padding: 24px;
+      color: #f4f4f5;
+      background: #09090b;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      text-align: center;
+      transition: opacity 180ms ease, visibility 180ms ease;
+    }
+
+    #ras-loader.is-hidden {
+      visibility: hidden;
+      opacity: 0;
+    }
+
+    #ras-loader-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    #ras-loader-logo {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 2px;
+      object-fit: contain;
+      border-radius: 16px;
+    }
+
+    #ras-loader-status {
+      margin: 0;
+      color: #a1a1aa;
+      font-size: 13px;
+    }
+
+    #ras-loader-retry {
+      justify-self: center;
+      padding: 8px 14px;
+      border: 0;
+      border-radius: 8px;
+      color: #18181b;
+      background: #e4e4e7;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    #ras-loader-track {
+      position: relative;
+      width: min(220px, 65vw);
+      height: 3px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #2a2a2e;
+    }
+
+    #ras-loader-bar {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 38%;
+      border-radius: inherit;
+      background: #e4e4e7;
+      animation: ras-loading 1.15s ease-in-out infinite;
+    }
+
+    #ras-loader.is-initializing #ras-loader-bar {
+      animation-duration: 0.75s;
+    }
+
+    @keyframes ras-loading {
+      from { transform: translateX(-110%); }
+      to { transform: translateX(280%); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #ras-loader,
+      #ras-loader-bar {
+        transition: none;
+        animation-duration: 2.5s;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main id="ras-loader" role="status" aria-live="polite" aria-label="RemoteAISync 正在加载">
+    <img id="ras-loader-logo" src="icons/Icon-192.png?v=1.0.10-25" alt="RemoteAISync">
+    <p id="ras-loader-title">RemoteAISync</p>
+    <div id="ras-loader-track" role="progressbar" aria-label="客户端加载进度">
+      <div id="ras-loader-bar"></div>
+    </div>
+    <p id="ras-loader-status">正在加载客户端…</p>
+    <button id="ras-loader-retry" type="button" hidden>重新加载</button>
+  </main>
+  <script>
+    const rasLoader = document.getElementById('ras-loader');
+    const rasLoaderStatus = document.getElementById('ras-loader-status');
+    const rasLoaderRetry = document.getElementById('ras-loader-retry');
+
+    rasLoaderRetry.addEventListener('click', () => window.location.reload());
+
+    // Surface a recoverable action when a stale service worker or a failed
+    // asset request prevents Flutter from emitting its first frame.
+    window.setTimeout(() => {
+      if (document.body.contains(rasLoader) && !rasLoader.classList.contains('is-hidden')) {
+        rasLoaderStatus.textContent = '加载时间较长，请重试';
+        rasLoaderRetry.hidden = false;
+      }
+    }, 12000);
+
+    window.addEventListener('flutter-first-frame', () => {
+      rasLoader.classList.add('is-hidden');
+      window.setTimeout(() => rasLoader.remove(), 220);
+    }, { once: true });
+  </script>
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <script src="flutter_bootstrap.js?v=1.0.10-25" async></script>
+</body>
+</html>

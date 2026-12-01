@@ -1,0 +1,9 @@
+**
+!deploy/docker/Dockerfile
+!deploy/docker/pubspec.yaml
+!deploy/docker/pubspec.lock
+!deploy/docker/start.sh
+!deploy/docker/host-admin.sh
+!host/bin/remotaisync_host.dart
+!host/lib/**/*.dart
+!lib/src/domain/*.dart

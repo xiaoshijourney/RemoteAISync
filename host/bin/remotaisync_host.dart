@@ -41,6 +41,7 @@ Options:
   --tls-password <password>    Optional private key password
   --token <secret>             Pairing token; generated automatically if omitted
   --persist-token              Reuse a local token for development
+  --quiet-pairing-token        Omit the local management token from startup logs
   --issue-registration-code    Issue one-time host code via local relay admin API
   --revoke-registration-code <id> Revoke a host code
   --opencode <executable>      OpenCode executable (default: opencode)
@@ -180,11 +181,13 @@ Options:
           : 'Codex desktop approval hook runtime is unavailable.',
     );
   }
-  stdout.writeln(
-    options.persistToken && options.pairingToken == null
-        ? 'Pairing token (persistent development token): ${bridge.pairingTokenValue}'
-        : 'Pairing token (this run only): ${bridge.pairingTokenValue}',
-  );
+  if (!options.quietPairingToken) {
+    stdout.writeln(
+      options.persistToken && options.pairingToken == null
+          ? 'Pairing token (persistent development token): ${bridge.pairingTokenValue}'
+          : 'Pairing token (this run only): ${bridge.pairingTokenValue}',
+    );
+  }
   stdout.writeln('Press Ctrl+C to stop.');
   await _waitForStop(stopSignal: stopped.future);
   await relayConnector?.close();
@@ -300,6 +303,7 @@ _Options _parseArguments(List<String> arguments) {
   var betaEnabled = environment['REMOTEAI_BETA_ENABLED'] == 'true';
   String? betaAccessToken = environment['REMOTEAI_BETA_ACCESS_KEY'];
   var persistToken = false;
+  var quietPairingToken = false;
   var issueRegistrationCode = false;
   String? revokeRegistrationCode;
   var publicHostEnabled = false;
@@ -317,6 +321,10 @@ _Options _parseArguments(List<String> arguments) {
     }
     if (argument == '--persist-token') {
       persistToken = true;
+      continue;
+    }
+    if (argument == '--quiet-pairing-token') {
+      quietPairingToken = true;
       continue;
     }
     if (argument == '--issue-registration-code') {
@@ -526,6 +534,7 @@ _Options _parseArguments(List<String> arguments) {
     betaEnabled: betaEnabled,
     betaAccessToken: betaAccessToken,
     persistToken: persistToken,
+    quietPairingToken: quietPairingToken,
     issueRegistrationCode: issueRegistrationCode,
     revokeRegistrationCode: revokeRegistrationCode,
     publicHostEnabled: publicHostEnabled,
@@ -639,6 +648,7 @@ class _Options {
     required this.betaEnabled,
     required this.betaAccessToken,
     required this.persistToken,
+    required this.quietPairingToken,
     required this.issueRegistrationCode,
     required this.revokeRegistrationCode,
     required this.publicHostEnabled,
@@ -667,6 +677,7 @@ class _Options {
   final bool betaEnabled;
   final String? betaAccessToken;
   final bool persistToken;
+  final bool quietPairingToken;
   final bool issueRegistrationCode;
   final String? revokeRegistrationCode;
   final bool publicHostEnabled;

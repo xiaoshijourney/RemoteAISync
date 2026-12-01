@@ -77,6 +77,7 @@ Integration and available controls differ by Agent. For example, RemoteAISync ca
 | Start the client, host, and relay end to end | [Full startup guide](docs/全链路启动指南.md) |
 | Choose direct or three-part deployment | [Two-part and three-part deployment guide](docs/两端与三端部署指南.md) |
 | Deploy a Host or Relay on Ubuntu | [Ubuntu deployment manual (English)](deploy/ubuntu/README.md) |
+| Run a Host or Relay with Docker | [Docker Compose deployment guide](deploy/docker/README.md) |
 | Find other project docs | [Documentation index](docs/README.md) |
 
 ## Security boundary

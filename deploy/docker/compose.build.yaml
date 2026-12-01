@@ -1,0 +1,9 @@
+services:
+  host:
+    image: remotaisync:local
+    build: &build
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+  relay:
+    image: remotaisync:local
+    build: *build

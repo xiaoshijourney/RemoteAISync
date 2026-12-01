@@ -1,0 +1,57 @@
+name: remotaisync
+
+x-runtime: &runtime
+  image: ${REMOTEAI_DOCKER_IMAGE:-ghcr.io/xiaoshijourney/remotaisync:v1.0.10}
+  network_mode: host
+  restart: unless-stopped
+  init: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  stop_grace_period: 25s
+
+services:
+  host:
+    <<: *runtime
+    profiles: [host]
+    command: [host]
+    environment:
+      REMOTEAI_HOST_PORT: ${REMOTEAI_HOST_PORT:-8910}
+      REMOTEAI_HOST_BIND_ADDRESS: ${REMOTEAI_HOST_BIND_ADDRESS:-127.0.0.1}
+      REMOTEAI_HOST_PUBLIC_URL: ${REMOTEAI_HOST_PUBLIC_URL:-}
+      REMOTEAI_HOST_ALLOWED_ORIGIN: ${REMOTEAI_HOST_ALLOWED_ORIGIN:-}
+      REMOTEAI_RELAY_URL: ${REMOTEAI_RELAY_URL:-}
+      REMOTEAI_RELAY_ROOM: ${REMOTEAI_RELAY_ROOM:-}
+      REMOTEAI_RELAY_HOST_TOKEN: ${REMOTEAI_RELAY_HOST_TOKEN:-}
+    volumes:
+      - host-home:/home/node
+      - ${REMOTEAI_DOCKER_WORKSPACE:-host-workspace}:/workspace
+    healthcheck:
+      test: [CMD-SHELL, 'curl -fsS --max-time 3 "http://127.0.0.1:$${REMOTEAI_HOST_PORT}/health" >/dev/null']
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  relay:
+    <<: *runtime
+    profiles: [relay]
+    command: [relay]
+    environment:
+      REMOTEAI_RELAY_PORT: ${REMOTEAI_RELAY_PORT:-8920}
+      REMOTEAI_RELAY_ADMIN_TOKEN: ${REMOTEAI_RELAY_ADMIN_TOKEN:-}
+      REMOTEAI_RELAY_HOST_SECRET: ${REMOTEAI_RELAY_HOST_SECRET:-}
+    volumes:
+      - relay-data:/relay-data
+    healthcheck:
+      test: [CMD-SHELL, 'curl -fsS --max-time 3 "http://127.0.0.1:$${REMOTEAI_RELAY_PORT}/health" >/dev/null']
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+volumes:
+  host-home:
+  host-workspace:
+  relay-data:

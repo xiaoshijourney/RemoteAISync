@@ -81,6 +81,7 @@ flowchart LR
 | 从零启动客户端、主机和中继 | [全链路启动指南](docs/全链路启动指南.md) |
 | 选择直连或自托管中继 | [两端与三端部署指南](docs/两端与三端部署指南.md) |
 | 在 Ubuntu 部署 Host / Relay | [Ubuntu 部署手册（英文）](deploy/ubuntu/README.md) |
+| 在 Ubuntu 使用 Docker 部署 | [Docker Compose 部署手册](deploy/docker/README.md) |
 | 查找协议、Agent 边界和其他文档 | [文档导航](docs/README.md) |
 
 ## 安全边界

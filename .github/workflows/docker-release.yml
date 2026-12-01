@@ -1,0 +1,131 @@
+name: Docker release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing GitHub release tag (for example, v1.0.10)
+        required: true
+        type: string
+
+concurrency:
+  group: docker-release-${{ inputs.release_tag }}
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/remotaisync
+  RELEASE_TAG: ${{ inputs.release_tag }}
+
+jobs:
+  build:
+    name: Build and verify ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - name: Check release and source version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          source_version=$(awk '/^version:/ { print $2 }' pubspec.yaml)
+          test "v${source_version%+*}" = "$RELEASE_TAG"
+          gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' | grep -qx false
+      - name: Build image
+        run: |
+          docker build -f deploy/docker/Dockerfile \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=$RELEASE_TAG" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$IMAGE:$RELEASE_TAG" .
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$IMAGE:$RELEASE_TAG")" = 'linux/${{ matrix.arch }}'
+      - name: Verify Host, Relay, and persistent volumes
+        env:
+          REMOTEAI_HOST_PORT: '18910'
+          REMOTEAI_RELAY_PORT: '18920'
+        run: |
+          export REMOTEAI_DOCKER_IMAGE="$IMAGE:$RELEASE_TAG"
+          export REMOTEAI_RELAY_ADMIN_TOKEN="$(openssl rand -hex 32)"
+          export REMOTEAI_RELAY_HOST_SECRET="$(openssl rand -hex 32)"
+          compose=(docker compose -p ras-smoke -f deploy/docker/compose.yaml)
+          cleanup() {
+            if [ "$?" -ne 0 ]; then "${compose[@]}" logs --no-color --tail 100; fi
+            "${compose[@]}" down -v
+          }
+          trap cleanup EXIT
+          "${compose[@]}" up -d --wait --wait-timeout 90 --pull never host relay
+
+          host_health="http://127.0.0.1:$REMOTEAI_HOST_PORT/health"
+          relay_url="http://127.0.0.1:$REMOTEAI_RELAY_PORT"
+          curl -fsS "$host_health" | jq -e '.status == "ok"' >/dev/null
+          curl -fsS "$relay_url/health" | jq -e '.status == "ok"' >/dev/null
+          "${compose[@]}" exec -T host ras-host-admin invite | jq -e '.invite | length >= 32' >/dev/null
+          host_token_hash=$("${compose[@]}" exec -T host sha256sum /workspace/.remoteaisync/dev-pairing-token)
+          "${compose[@]}" exec -T host touch /home/node/.ras-smoke /workspace/.ras-smoke
+          registration=$("${compose[@]}" exec -T relay sh -c 'exec remotaisync --mode relay --port "$REMOTEAI_RELAY_PORT" --issue-registration-code' | jq -er '.code')
+          room=$(jq -nc --arg code "$registration" '{registrationCode:$code}' |
+            curl -fsS -H 'Content-Type: application/json' --data-binary @- "$relay_url/register-host")
+          room_id=$(jq -er '.room' <<< "$room")
+
+          "${compose[@]}" up -d --force-recreate --wait --wait-timeout 90 --pull never host relay
+          curl -fsS "$host_health" | jq -e '.status == "ok"' >/dev/null
+          curl -fsS "$relay_url/health" | jq -e '.status == "ok"' >/dev/null
+          test "$("${compose[@]}" exec -T host sha256sum /workspace/.remoteaisync/dev-pairing-token)" = "$host_token_hash"
+          "${compose[@]}" exec -T host sh -c 'test -f /home/node/.ras-smoke && test -f /workspace/.ras-smoke'
+          "${compose[@]}" exec -T host ras-host-admin invite | jq -e '.invite | length >= 32' >/dev/null
+          "${compose[@]}" exec -T relay cat /relay-data/.remoteaisync/relay-rooms.json |
+            jq -e --arg id "$room_id" --argjson room "$room" '.[$id] == {hostToken:$room.hostToken, clientToken:$room.clientToken}' >/dev/null
+      - name: Export offline image
+        run: |
+          mkdir -p artifacts
+          docker image save "$IMAGE:$RELEASE_TAG" | gzip -1 > "artifacts/RemoteAISync-Docker-${RELEASE_TAG}-linux-${{ matrix.arch }}.tar.gz"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: docker-${{ matrix.arch }}
+          path: artifacts/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+      - name: Push the verified platform image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          platform_image="$IMAGE:$RELEASE_TAG-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-${{ matrix.arch }}"
+          docker tag "$IMAGE:$RELEASE_TAG" "$platform_image"
+          docker push "$platform_image"
+
+  publish:
+    name: Publish Docker images
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: docker-*
+          path: artifacts
+          merge-multiple: true
+      - name: Publish multi-platform tag and offline images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          platform_tag="$RELEASE_TAG-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker buildx imagetools create -t "$IMAGE:$RELEASE_TAG" "$IMAGE:$platform_tag-amd64" "$IMAGE:$platform_tag-arm64"
+          docker buildx imagetools inspect --raw "$IMAGE:$RELEASE_TAG" |
+            jq -e '[.manifests[] | select(.platform.os == "linux") | .platform.architecture] | sort == ["amd64", "arm64"]'
+          docker buildx imagetools inspect "$IMAGE:$RELEASE_TAG"
+          gh release upload "$RELEASE_TAG" artifacts/*.tar.gz --repo "$GITHUB_REPOSITORY"

@@ -1,5 +1,7 @@
 # Ubuntu Relay and Host Deployment
 
+For a container deployment, see [Docker Compose deployment](../docker/README.md). The same image runs either role.
+
 The same RemoteAISync executable can run as either a loopback-only relay or a
 public Agent host. Caddy owns the public TLS endpoints and forwards only the
 required WebSocket and health paths to the local Dart process.

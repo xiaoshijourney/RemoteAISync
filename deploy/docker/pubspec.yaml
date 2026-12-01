@@ -1,0 +1,7 @@
+name: remote_ai_sync
+publish_to: none
+environment:
+  sdk: ^3.12.2
+dependencies:
+  crypto: 3.0.8
+  path: 1.9.1
